@@ -68,16 +68,59 @@ class Listener(Base):
     languages = Column(String, nullable=True)
     age = Column(Integer, nullable=True)
     occupation = Column(String, nullable=True)
+    admin_rating = Column(Float, nullable=True)
     coins = Column(Integer, default=0, nullable=False)
     photo_url = Column(String, nullable=True)
     badge_tag_id = Column(Integer, ForeignKey("listener_badge_tags.id"), nullable=True)
     video_call_enabled = Column(Boolean, default=True, nullable=False, server_default="1")
     video_call_disabled_by_admin = Column(Boolean, default=False, nullable=False, server_default="0")
+    audio_call_enabled = Column(Boolean, default=True, nullable=False, server_default="true")
+    audio_call_disabled_by_admin = Column(Boolean, default=False, nullable=False, server_default="false")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     @property
     def effective_online(self) -> bool:
         return bool(self.is_logged_in) and bool(self.is_online) and not bool(self.admin_forced_offline)
+
+    @property
+    def effective_audio_call_enabled(self) -> bool:
+        return bool(self.audio_call_enabled) and not bool(self.audio_call_disabled_by_admin)
+
+    def display_rating(self, average_rating):
+        return self.admin_rating if self.admin_rating is not None else (
+            round(float(average_rating), 1) if average_rating is not None else None
+        )
+
+
+class ListenerPaymentDetails(Base):
+    """One-to-one payout destination details for a listener."""
+    __tablename__ = "listener_payment_details"
+
+    listener_id = Column(Integer, ForeignKey("listeners.id", ondelete="CASCADE"), primary_key=True)
+    real_name = Column(String(150), nullable=True)
+    bank_account_holder = Column(String(150), nullable=True)
+    bank_name = Column(String(150), nullable=True)
+    bank_branch = Column(String(150), nullable=True)
+    bank_account_number = Column(String(34), nullable=True)
+    bank_ifsc = Column(String(11), nullable=True)
+    upi_id = Column(String(254), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ListenerActivity(Base):
+    """Append-only online/offline state observations for listener activity reports."""
+    __tablename__ = "listener_activities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    listener_id = Column(Integer, ForeignKey("listeners.id", ondelete="CASCADE"), nullable=False, index=True)
+    is_online = Column(Boolean, nullable=False)
+    reason = Column(String(64), nullable=False)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+
+    __table_args__ = (
+        Index("ix_listener_activities_listener_time", "listener_id", "occurred_at", "id"),
+    )
 
 
 class ListenerBadgeTag(Base):
@@ -258,6 +301,19 @@ class AppSettings(Base):
     ios_store_url = Column(String, nullable=True)
     latest_app_version_listener = Column(String, nullable=True)
 
+
+
+class BillingSchedule(Base):
+    """Singleton configuration for day/night wallet billing windows (IST)."""
+    __tablename__ = "billing_schedule"
+
+    id = Column(Integer, primary_key=True)
+    day_start = Column(String(5), nullable=False, server_default="06:00")
+    day_end = Column(String(5), nullable=False, server_default="18:00")
+    night_start = Column(String(5), nullable=False, server_default="18:00")
+    night_end = Column(String(5), nullable=False, server_default="06:00")
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+    updated_by_admin_id = Column(Integer, ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True)
 
 
 class WeeklyChallengeSettings(Base):

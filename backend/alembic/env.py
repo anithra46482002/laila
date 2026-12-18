@@ -11,10 +11,11 @@ load_dotenv()
 config = context.config
 
 
-config.set_main_option(
-    "sqlalchemy.url",
-    os.getenv("DATABASE_URL")
-)
+database_url = os.getenv("DATABASE_URL")
+if not database_url:
+    raise RuntimeError("DATABASE_URL is required for Alembic migrations")
+# Alembic ConfigParser uses percent interpolation; escape URL-encoded credentials.
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 
 # Interpret the config file for Python logging.

@@ -107,6 +107,14 @@ class AdminListenerProfileUpdate(BaseModel):
     languages: Optional[list[str]] = None
     age: Optional[int] = None
     occupation: Optional[str] = None
+    admin_rating: Optional[float] = None
+
+    @field_validator("admin_rating")
+    @classmethod
+    def rating_range(cls, value: Optional[float]) -> Optional[float]:
+        if value is not None and not 1 <= value <= 5:
+            raise ValueError("Admin rating must be between 1 and 5")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -172,6 +180,67 @@ class AdminActiveUpdate(BaseModel):
 
 class AdminVideoCallUpdate(BaseModel):
     disabled: bool
+
+
+class ListenerAudioCallSettingUpdate(BaseModel):
+    enabled: bool
+
+
+class AdminListenerCallUpdate(BaseModel):
+    """Partial admin controls; omitted values leave the corresponding setting unchanged."""
+    disabled: Optional[bool] = None
+    disabled_audio_call: Optional[bool] = None
+
+
+class AdminListenerPaymentDetails(BaseModel):
+    """Listener payout details; all fields are optional for partial updates."""
+    real_name: Optional[str] = None
+    bank_account_holder: Optional[str] = None
+    bank_name: Optional[str] = None
+    bank_branch: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_ifsc: Optional[str] = None
+    upi_id: Optional[str] = None
+
+    @field_validator("real_name", "bank_account_holder", "bank_name", "bank_branch")
+    @classmethod
+    def clean_payment_names(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        if len(value) > 150:
+            raise ValueError("Value must be 150 characters or fewer")
+        return value or None
+
+    @field_validator("bank_account_number")
+    @classmethod
+    def validate_account_number(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        if value and (len(value) > 34 or not value.isdigit()):
+            raise ValueError("Enter a valid bank account number")
+        return value or None
+
+    @field_validator("bank_ifsc")
+    @classmethod
+    def validate_ifsc(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip().upper()
+        if value and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", value):
+            raise ValueError("Enter a valid IFSC code")
+        return value or None
+
+    @field_validator("upi_id")
+    @classmethod
+    def validate_upi(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        if value and (len(value) > 254 or not re.fullmatch(r"[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}", value)):
+            raise ValueError("Enter a valid UPI ID")
+        return value or None
 
 
 class ListenerBadgeTagCreate(BaseModel):
