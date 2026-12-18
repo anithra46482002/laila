@@ -1,0 +1,23 @@
+backend.zip
+__pycache__/
+livekit/
+livekitapp\upload-keystore.jks
+
+
+*.bak
+.github/workflows/.cody_history/
+# Local credentials, signing keys, and runtime data excluded from the public repository
+**/.env
+**/.env.*
+!**/.env.example
+**/*.jks
+**/*.keystore
+**/recordings/
+**/.venv/
+**/venv/
+**/node_modules/
+**/__pycache__/
+**/*.log
+**/*.pid
+**/dist.bak/
+**/.dart_tool/
