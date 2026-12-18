@@ -1,12 +1,14 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Literal
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_listener
 from app.core.ws_manager import manager
-from app.models.models import Listener, ListenerCoinTransaction, WithdrawalRequest, AdminUser
+from app.models.models import Listener, ListenerCoinTransaction, WithdrawalRequest, AdminUser, ListenerPaymentDetails
 from app.routers.notifications import create_admin_notification
 from app.schemas.schemas import WithdrawalRequestCreate, WithdrawalRequestOut, WithdrawalDecision
 from app.utils.fcm import send_withdrawal_decision, send_async
@@ -114,6 +116,36 @@ def list_withdrawal_requests(
         out.listener_name = listener_name
         result.append(out)
     return result
+
+
+@admin_router.get("/payment-report.xlsx")
+def download_payment_report(
+    from_date: date | None = None, to_date: date | None = None,
+    status: Literal["approved", "pending", "rejected", "all"] = "approved",
+    db: Session = Depends(get_db), _admin: AdminUser = Depends(verify_admin),
+):
+    if from_date and to_date and from_date > to_date:
+        raise HTTPException(status_code=400, detail="From date must be on or before To date")
+    if from_date == date.min or to_date == date.max:
+        raise HTTPException(status_code=400, detail="Selected dates are out of range")
+    q = db.query(WithdrawalRequest, Listener, ListenerPaymentDetails).join(
+        Listener, Listener.id == WithdrawalRequest.listener_id
+    ).outerjoin(ListenerPaymentDetails, ListenerPaymentDetails.listener_id == Listener.id)
+    if status != "all":
+        q = q.filter(WithdrawalRequest.status == status)
+    ist = ZoneInfo("Asia/Kolkata")
+    if from_date:
+        q = q.filter(WithdrawalRequest.created_at >= datetime.combine(from_date, time.min, ist))
+    if to_date:
+        q = q.filter(WithdrawalRequest.created_at < datetime.combine(to_date + timedelta(days=1), time.min, ist))
+    rows = q.order_by(WithdrawalRequest.created_at, WithdrawalRequest.id).yield_per(500)
+    from app.utils.payment_report import build_payment_report
+    content = build_payment_report(rows, from_date, to_date, status)
+    filename = f"listener-payment-report-{from_date or 'all'}-{to_date or 'latest'}-{status}.xlsx"
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
 
 
 @admin_router.get("/{request_id}/details")

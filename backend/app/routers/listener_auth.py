@@ -4,12 +4,13 @@ import uuid
 from sqlalchemy.orm import Session
 from sqlalchemy import func as sa_func
 from app.core.database import get_db
+from app.utils.listener_activity import set_listener_presence
 from app.models.models import Listener, Session as SessionModel, Call, CallRating, ListenerBadgeTag
 from datetime import datetime, timezone
 import json
 from app.models.models import ChatMessage
 from app.core.ws_manager import manager
-from app.schemas.schemas import ListenerLogin, AuthResponse, ListenerStatusUpdate, FcmTokenUpdate, ListenerProfileUpdate, ListenerChangePassword, CurrentPasswordCheck, validate_password_strength, ListenerVideoCallSettingUpdate
+from app.schemas.schemas import ListenerLogin, AuthResponse, ListenerStatusUpdate, FcmTokenUpdate, ListenerProfileUpdate, ListenerChangePassword, CurrentPasswordCheck, validate_password_strength, ListenerVideoCallSettingUpdate, ListenerAudioCallSettingUpdate
 from app.utils.security import verify_password, generate_session_token, hash_password, session_expiry
 from app.utils.audit import record_audit_event
 from app.core.deps import get_current_listener
@@ -56,12 +57,15 @@ def get_me(db: Session = Depends(get_db), current_listener: Listener = Depends(g
         "is_online": bool(current_listener.is_online),
         "is_connected": manager.is_listener_online(current_listener.id),
         "admin_forced_offline": bool(current_listener.admin_forced_offline),
+        "audio_call_enabled": current_listener.effective_audio_call_enabled,
+        "audio_call_preference_enabled": bool(current_listener.audio_call_enabled),
+        "disabled_audio_call": bool(current_listener.audio_call_disabled_by_admin),
         "video_call_enabled": bool(current_listener.video_call_enabled),
         "video_call_disabled_by_admin": bool(current_listener.video_call_disabled_by_admin),
         "about": current_listener.about,
         "tags": _parse_list(current_listener.tags),
         "languages": _parse_list(current_listener.languages),
-        "avg_rating": round(avg_rating, 1) if avg_rating else None,
+        "avg_rating": current_listener.display_rating(avg_rating),
         "rating_count": rating_count or 0,
         "created_at": current_listener.created_at.isoformat() if current_listener.created_at else None,
         "photo_url": current_listener.photo_url,
@@ -74,45 +78,34 @@ def get_me(db: Session = Depends(get_db), current_listener: Listener = Depends(g
 @router.get("/wallet")
 def get_wallet(db: Session = Depends(get_db), current_listener: Listener = Depends(get_current_listener)):
     from app.models.models import ListenerCoinTransaction, GiftTransaction
-    from sqlalchemy import extract, case
-    from datetime import timedelta
-
-    # created_at is stored in UTC; the day/night split is meant in IST, so
-    # shift the column by the IST offset before pulling out the hour (same
-    # fix as app/utils/wallet_stats.py).
-    IST_OFFSET = timedelta(hours=5, minutes=30)
-
-    def is_day(col):
-        ist_hour = extract('hour', col + IST_OFFSET)
-        return ist_hour >= 5 and ist_hour < 21
+    from app.utils.billing_schedule import get_billing_window
+    window = get_billing_window(db)
 
     def split_sum(model, amount_col, time_col, filters, whole_minutes: bool = False):
-        ist_hour = extract('hour', time_col + IST_OFFSET)
+        day = window.sql_is_day(time_col)
         # Wallet minutes only count a call once it has run a full 60 seconds;
         # each row is floored to its own whole-minute boundary before
         # summing (see app/utils/wallet_stats.py for the same trick).
         col = (amount_col - amount_col % 60) if whole_minutes else amount_col
         day_sum = db.query(sa_func.coalesce(sa_func.sum(col), 0)).filter(
             *filters,
-            ist_hour >= 5,
-            ist_hour < 21,
+            day,
         ).scalar()
         night_sum = db.query(sa_func.coalesce(sa_func.sum(col), 0)).filter(
             *filters,
-            (ist_hour < 5) | (ist_hour >= 21),
+            ~day,
         ).scalar()
         return int(day_sum), int(night_sum)
 
     def split_count(model, time_col, filters):
-        ist_hour = extract('hour', time_col + IST_OFFSET)
+        day = window.sql_is_day(time_col)
         day_count = db.query(sa_func.count(model.id)).filter(
             *filters,
-            ist_hour >= 5,
-            ist_hour < 21,
+            day,
         ).scalar()
         night_count = db.query(sa_func.count(model.id)).filter(
             *filters,
-            (ist_hour < 5) | (ist_hour >= 21),
+            ~day,
         ).scalar()
         return int(day_count), int(night_count)
 
@@ -156,9 +149,10 @@ def get_wallet(db: Session = Depends(get_db), current_listener: Listener = Depen
     ).scalar()
 
     from app.utils.wallet_stats import current_and_previous_week
-    weekly = current_and_previous_week(db, current_listener.id)
+    weekly = current_and_previous_week(db, current_listener.id, window)
 
     return {
+        "billing_schedule": window.as_dict(),
         "coins": current_listener.coins,
         "audio_call_coins": int(audio_coins),
         "audio_call_minutes": (int(audio_seconds_day) + int(audio_seconds_night)) // 60,
@@ -223,8 +217,7 @@ async def login(payload: ListenerLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = generate_session_token()
     db.add(SessionModel(token=token, listener_id=listener.id, expires_at=session_expiry()))
-    listener.is_logged_in = True
-    listener.is_online = True
+    set_listener_presence(db, listener, "login", is_logged_in=True, is_online=True)
     record_audit_event(db, "listener", listener.id, listener.name, "login")
     db.commit()
     from app.utils.listener_presence import broadcast_listener_presence
@@ -234,15 +227,32 @@ async def login(payload: ListenerLogin, db: Session = Depends(get_db)):
 @router.post("/status")
 async def update_status(payload: ListenerStatusUpdate, db: Session = Depends(get_db), current_listener: Listener = Depends(get_current_listener)):
     from app.utils.listener_presence import broadcast_listener_presence, reject_calls_if_offline
+    current_listener = db.query(Listener).filter(Listener.id == current_listener.id).populate_existing().with_for_update().one()
     if current_listener.admin_forced_offline:
         raise HTTPException(status_code=403, detail="The admin has set you to offline. You cannot change your status.")
-    current_listener.is_online = payload.is_online
+    set_listener_presence(db, current_listener, "listener_status", is_online=payload.is_online)
     if not payload.is_online:
         current_listener.last_seen = datetime.now(timezone.utc)
     db.commit()
     await reject_calls_if_offline(db, current_listener)
     await broadcast_listener_presence(current_listener)
     return {"status": "updated", "is_online": current_listener.is_online, "admin_forced_offline": False}
+
+
+@router.post("/audio-call-setting")
+async def update_audio_call_setting(payload: ListenerAudioCallSettingUpdate, db: Session = Depends(get_db), current_listener: Listener = Depends(get_current_listener)):
+    """Save the listener preference without changing admin or video settings."""
+    current_listener = db.query(Listener).filter(Listener.id == current_listener.id).populate_existing().with_for_update().one()
+    current_listener.audio_call_enabled = payload.enabled
+    db.commit()
+    effective = current_listener.effective_audio_call_enabled
+    await manager.broadcast_to_all_users({
+        "type": "listener_audio_call_changed", "listener_id": current_listener.id,
+        "audio_call_enabled": effective,
+    })
+    return {"status": "updated", "audio_call_enabled": bool(current_listener.audio_call_enabled),
+            "disabled_audio_call": bool(current_listener.audio_call_disabled_by_admin),
+            "effective_audio_call_enabled": effective}
 
 
 @router.post("/video-call-setting")
@@ -266,7 +276,7 @@ async def logout(authorization: str = Header(...), db: Session = Depends(get_db)
     token = authorization.replace("Bearer ", "")
     db.query(SessionModel).filter(SessionModel.token == token).delete()
     db.flush()
-    current_listener.is_logged_in = False
+    set_listener_presence(db, current_listener, "logout", is_logged_in=False)
     current_listener.last_seen = datetime.now(timezone.utc)
     # Otherwise a call placed after logout still reaches this device: the
     # push only checks for a stored token, not whether anyone is logged in.

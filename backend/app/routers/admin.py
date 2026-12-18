@@ -2,9 +2,11 @@ import json
 import os
 import uuid
 import asyncio
+from pathlib import Path
+from pydantic import BaseModel, Field, StrictInt
 from typing import Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Header, WebSocket, WebSocketDisconnect, Query, UploadFile, File
+from fastapi import Response, APIRouter, Depends, HTTPException, Header, WebSocket, WebSocketDisconnect, Query, UploadFile, File
 
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy import func, or_
@@ -12,17 +14,18 @@ from sqlalchemy.exc import IntegrityError
 from app.core.database import get_db
 from app.core.config import settings
 from app.models.models import (
-    Listener, User, Call, CallRecording, ChatMessage,
+    Listener, ListenerActivity, ListenerPaymentDetails, User, Call, CallRecording, ChatMessage,
     CoinTransaction, CallRating, Session as SessionModel, AdminUser, AuditLog,
     GiftTransaction, ListenerCoinTransaction, ChatSettings, ReservedUsername,
     ListenerNote, UserBillingPurchase, ListenerBadgeTag, ListenerWeeklyChallengeProgress,
 )
-from datetime import timedelta
-from app.schemas.schemas import ListenerCreate, AdminListenerProfileUpdate, AdminUserProfileUpdate, AdminActiveUpdate, AdminVideoCallUpdate, AdminListenerStatusUpdate, ListenerBadgeTagCreate, ListenerTagAssign, AdminListenerPasswordUpdate
+from datetime import date, time, timedelta
+from app.schemas.schemas import AdminListenerCallUpdate, AdminListenerPaymentDetails, ListenerCreate, AdminListenerProfileUpdate, AdminUserProfileUpdate, AdminActiveUpdate, AdminVideoCallUpdate, AdminListenerStatusUpdate, ListenerBadgeTagCreate, ListenerTagAssign, AdminListenerPasswordUpdate
 from app.utils.security import hash_password, hash_session_token
 from app.utils.uploads import read_and_validate_image, write_file
 from app.utils.media_urls import sign_media_url
 from app.utils.audit import record_audit_event
+from app.utils.listener_activity import set_listener_presence, activity_report, ACTIVITY_TIMEZONE
 
 # Admin recording playback links only need to stay valid for the length of a
 # viewing session on the panel, not forever.
@@ -180,6 +183,10 @@ def create_listener(payload: ListenerCreate, db: Session = Depends(get_db), _=De
     )
     db.add(listener)
     try:
+        db.flush()
+        set_listener_presence(db, listener, "registered")
+        if payload.payment_details is not None:
+            db.add(ListenerPaymentDetails(listener_id=listener.id, **payload.payment_details.model_dump()))
         db.commit()
     except IntegrityError:
         # Two admins registering the same phone at once: the unique index wins.
@@ -199,12 +206,81 @@ def list_listeners(skip: int = Query(0, ge=0), limit: Optional[int] = Query(None
     if tag_ids:
         for t in db.query(ListenerBadgeTag).filter(ListenerBadgeTag.id.in_(tag_ids)).all():
             tags_by_id[t.id] = {"id": t.id, "name": t.name, "color": t.color}
-    result = [{"id": l.id, "name": l.name, "phone": l.phone, "is_active": l.is_active, "is_online": l.effective_online, "is_logged_in": bool(l.is_logged_in), "status_on": bool(l.is_online) and not bool(l.admin_forced_offline), "admin_forced_offline": bool(l.admin_forced_offline), "about": l.about, "tags": l.tags, "languages": l.languages, "photo_url": l.photo_url, "age": l.age, "occupation": l.occupation, "badge_tag": tags_by_id.get(l.badge_tag_id), "video_call_disabled_by_admin": bool(l.video_call_disabled_by_admin)} for l in listeners]
+    result = [{"id": l.id, "name": l.name, "phone": l.phone, "is_active": l.is_active, "is_online": l.effective_online, "is_logged_in": bool(l.is_logged_in), "status_on": bool(l.is_online) and not bool(l.admin_forced_offline), "admin_forced_offline": bool(l.admin_forced_offline), "about": l.about, "tags": l.tags, "languages": l.languages, "photo_url": l.photo_url, "age": l.age, "occupation": l.occupation, "admin_rating": l.admin_rating, "disabled_audio_call": bool(l.audio_call_disabled_by_admin), "audio_call_enabled": l.effective_audio_call_enabled, "badge_tag": tags_by_id.get(l.badge_tag_id), "video_call_disabled_by_admin": bool(l.video_call_disabled_by_admin)} for l in listeners]
     result.sort(key=lambda x: not x["is_online"])
     return result
 
+@router.get("/reports/listener-payments.xlsx")
+def complete_listener_payment_report(
+    from_date: date, to_date: date,
+    db: Session = Depends(get_db), _=Depends(verify_admin),
+):
+    if from_date > to_date:
+        raise HTTPException(status_code=400, detail="Starting date must be on or before ending date")
+    if (to_date - from_date).days >= 366 or from_date == date.min or to_date == date.max:
+        raise HTTPException(status_code=400, detail="Select a valid range of at most 366 days")
+    from app.utils.listener_payment_report import build_complete_payment_report
+    content = build_complete_payment_report(db, from_date, to_date)
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={
+        "Content-Disposition": f'attachment; filename="listener-payments-{from_date}-{to_date}.xlsx"',
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.get("/listeners/{listener_id}/payment-details", response_model=AdminListenerPaymentDetails)
+def get_listener_payment_details(listener_id: int, response: Response, db: Session = Depends(get_db), _=Depends(verify_admin)):
+    if not db.query(Listener.id).filter(Listener.id == listener_id).first():
+        raise HTTPException(status_code=404, detail="Listener not found")
+    response.headers["Cache-Control"] = "private, no-store"
+    details = db.get(ListenerPaymentDetails, listener_id)
+    return details if details else AdminListenerPaymentDetails()
+
+
+@router.patch("/listeners/{listener_id}/payment-details", response_model=AdminListenerPaymentDetails)
+def update_listener_payment_details(listener_id: int, payload: AdminListenerPaymentDetails, response: Response, db: Session = Depends(get_db), _=Depends(verify_admin)):
+    listener = db.query(Listener).filter(Listener.id == listener_id).with_for_update().first()
+    if not listener:
+        raise HTTPException(status_code=404, detail="Listener not found")
+    details = db.get(ListenerPaymentDetails, listener_id)
+    if details is None:
+        details = ListenerPaymentDetails(listener_id=listener_id)
+        db.add(details)
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(details, key, value)
+    db.commit()
+    response.headers["Cache-Control"] = "private, no-store"
+    return details
+
+
+@router.get("/listeners/{listener_id}/activity")
+def get_listener_activity(
+    listener_id: int, from_date: Optional[date] = None, to_date: Optional[date] = None,
+    page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
+    db: Session = Depends(get_db), _=Depends(verify_admin),
+):
+    listener = db.query(Listener).filter(Listener.id == listener_id).first()
+    if not listener:
+        raise HTTPException(status_code=404, detail="Listener not found")
+    now = datetime.now(timezone.utc)
+    today = now.astimezone(ACTIVITY_TIMEZONE).date()
+    from_date, to_date = from_date or today, to_date or today
+    if from_date > to_date:
+        raise HTTPException(status_code=400, detail="From date must be on or before To date")
+    if (to_date - from_date).days >= 366:
+        raise HTTPException(status_code=400, detail="Select a range of at most 366 days")
+    if from_date == date.min or to_date == date.max:
+        raise HTTPException(status_code=400, detail="Selected dates are out of range")
+    start = datetime.combine(from_date, time.min, ACTIVITY_TIMEZONE).astimezone(timezone.utc)
+    end = min(datetime.combine(to_date + timedelta(days=1), time.min, ACTIVITY_TIMEZONE).astimezone(timezone.utc), now)
+    history = db.query(ListenerActivity).filter(ListenerActivity.listener_id == listener_id)
+    first = history.order_by(ListenerActivity.occurred_at, ListenerActivity.id).first()
+    previous = history.filter(ListenerActivity.occurred_at < start).order_by(ListenerActivity.occurred_at.desc(), ListenerActivity.id.desc()).first()
+    events = history.filter(ListenerActivity.occurred_at >= start, ListenerActivity.occurred_at < end).order_by(ListenerActivity.occurred_at, ListenerActivity.id).all()
+    return activity_report(listener, first, previous, events, from_date, to_date, now, page, page_size)
+
+
 @router.patch("/listeners/{listener_id}/profile")
-def update_listener_profile(listener_id: int, payload: AdminListenerProfileUpdate, db: Session = Depends(get_db), _=Depends(verify_admin)):
+async def update_listener_profile(listener_id: int, payload: AdminListenerProfileUpdate, db: Session = Depends(get_db), _=Depends(verify_admin)):
     listener = db.query(Listener).filter(Listener.id == listener_id).first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
@@ -221,8 +297,17 @@ def update_listener_profile(listener_id: int, payload: AdminListenerProfileUpdat
         listener.age = payload.age
     if payload.occupation is not None:
         listener.occupation = payload.occupation
+    rating_changed = "admin_rating" in payload.model_fields_set
+    if rating_changed:
+        listener.admin_rating = round(payload.admin_rating, 1) if payload.admin_rating is not None else None
     db.commit()
-    return {"id": listener.id, "name": listener.name, "about": listener.about, "tags": listener.tags, "languages": listener.languages, "age": listener.age, "occupation": listener.occupation}
+    if rating_changed:
+        user_average, rating_count = db.query(func.avg(CallRating.rating), func.count(CallRating.id)).filter(CallRating.listener_id == listener.id).one()
+        await manager.broadcast_to_all_users({
+            "type": "listener_rating_updated", "listener_id": listener.id,
+            "avg_rating": listener.display_rating(user_average), "rating_count": rating_count,
+        })
+    return {"id": listener.id, "name": listener.name, "about": listener.about, "tags": listener.tags, "languages": listener.languages, "age": listener.age, "occupation": listener.occupation, "admin_rating": listener.admin_rating}
 
 @router.post("/listeners/{listener_id}/photo")
 async def update_listener_photo(listener_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), _=Depends(verify_admin)):
@@ -243,31 +328,50 @@ async def set_listener_active(listener_id: int, payload: AdminActiveUpdate, db: 
     listener = db.query(Listener).filter(Listener.id == listener_id).first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
-    listener.is_active = payload.is_active
+    changes = {"is_active": payload.is_active}
+    if not payload.is_active:
+        changes["is_logged_in"] = False
+    set_listener_presence(db, listener, "admin_activated" if payload.is_active else "admin_deactivated", **changes)
     db.commit()
     if not listener.is_active:
         await manager.send_to_listener(listener_id, {"type": "force_logout"})
+    from app.utils.listener_presence import broadcast_listener_presence, reject_calls_if_offline
+    await reject_calls_if_offline(db, listener)
+    await broadcast_listener_presence(listener)
     return {"id": listener.id, "is_active": listener.is_active}
 
 
 @router.patch("/listeners/{listener_id}/video-call")
-async def set_listener_video_call_disabled(listener_id: int, payload: AdminVideoCallUpdate, db: Session = Depends(get_db), _=Depends(verify_admin)):
-    listener = db.query(Listener).filter(Listener.id == listener_id).first()
+async def set_listener_video_call_disabled(listener_id: int, payload: AdminListenerCallUpdate, db: Session = Depends(get_db), _=Depends(verify_admin)):
+    """Legacy disabled controls video; disabled_audio_call independently controls audio."""
+    listener = db.query(Listener).filter(Listener.id == listener_id).with_for_update().first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
-    listener.video_call_disabled_by_admin = payload.disabled
+    if "disabled" in payload.model_fields_set:
+        listener.video_call_disabled_by_admin = payload.disabled
+    if "disabled_audio_call" in payload.model_fields_set:
+        listener.audio_call_disabled_by_admin = payload.disabled_audio_call
     db.commit()
-    effective = bool(listener.video_call_enabled) and not bool(listener.video_call_disabled_by_admin)
-    await manager.send_to_listener(listener.id, {
-        "type": "video_call_admin_setting_changed",
-        "video_call_disabled_by_admin": bool(listener.video_call_disabled_by_admin),
-    })
-    await manager.broadcast_to_all_users({
-        "type": "listener_video_call_changed",
-        "listener_id": listener.id,
-        "video_call_enabled": effective,
-    })
-    return {"id": listener.id, "video_call_disabled_by_admin": listener.video_call_disabled_by_admin}
+    if "disabled" in payload.model_fields_set:
+        await manager.send_to_listener(listener.id, {
+            "type": "video_call_admin_setting_changed",
+            "video_call_disabled_by_admin": bool(listener.video_call_disabled_by_admin),
+        })
+        await manager.broadcast_to_all_users({
+            "type": "listener_video_call_changed", "listener_id": listener.id,
+            "video_call_enabled": bool(listener.video_call_enabled) and not bool(listener.video_call_disabled_by_admin),
+        })
+    if "disabled_audio_call" in payload.model_fields_set:
+        await manager.send_to_listener(listener.id, {
+            "type": "audio_call_admin_setting_changed",
+            "disabled_audio_call": bool(listener.audio_call_disabled_by_admin),
+        })
+        await manager.broadcast_to_all_users({
+            "type": "listener_audio_call_changed", "listener_id": listener.id,
+            "audio_call_enabled": listener.effective_audio_call_enabled,
+        })
+    return {"id": listener.id, "video_call_disabled_by_admin": bool(listener.video_call_disabled_by_admin),
+            "disabled_audio_call": bool(listener.audio_call_disabled_by_admin)}
 
 
 @router.patch("/listeners/{listener_id}/status")
@@ -276,8 +380,7 @@ async def set_listener_status(listener_id: int, payload: AdminListenerStatusUpda
     listener = db.query(Listener).filter(Listener.id == listener_id).first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
-    listener.is_online = payload.is_online
-    listener.admin_forced_offline = not payload.is_online
+    set_listener_presence(db, listener, "admin_status", is_online=payload.is_online, admin_forced_offline=not payload.is_online)
     if not payload.is_online:
         listener.last_seen = datetime.now(timezone.utc)
     db.commit()
@@ -307,11 +410,15 @@ async def set_listener_password(listener_id: int, payload: AdminListenerPassword
     listener = db.query(Listener).filter(Listener.id == listener_id).first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
+    set_listener_presence(db, listener, "password_reset_by_admin", is_logged_in=False)
     listener.password_hash = hash_password(payload.new_password)
     db.query(SessionModel).filter(SessionModel.listener_id == listener_id).delete()
     record_audit_event(db, "listener", listener.id, listener.name, "password_reset_by_admin")
     db.commit()
     await manager.send_to_listener(listener_id, {"type": "force_logout"})
+    from app.utils.listener_presence import broadcast_listener_presence, reject_calls_if_offline
+    await reject_calls_if_offline(db, listener)
+    await broadcast_listener_presence(listener)
     return {"id": listener.id, "status": "password_changed"}
 
 
@@ -584,6 +691,59 @@ def list_recordings(db: Session = Depends(get_db), _=Depends(verify_admin)):
         })
     return result
 
+class RecordingDeleteRequest(BaseModel):
+    ids: list[StrictInt] = Field(min_length=1, max_length=200)
+
+
+def _delete_recording(recording_id: int, db: Session):
+    recording = db.query(CallRecording).filter(CallRecording.id == recording_id).with_for_update().first()
+    if not recording:
+        raise HTTPException(404, "Recording not found")
+    if recording.status in ("pending", "recording"):
+        raise HTTPException(409, "This recording is still active. End the call before deleting it.")
+    if recording.file_path:
+        # LiveKit writes /out/<filename> into the shared recordings volume.
+        filename = recording.file_path.removeprefix("/out/")
+        if not filename or Path(filename).name != filename or filename in (".", "..") or "\\" in filename:
+            raise HTTPException(409, "Unsupported recording storage path")
+        directory = Path("recordings").resolve()
+        path = directory / filename
+        if path.is_symlink() or path.resolve().parent != directory:
+            raise HTTPException(409, "Unsafe recording storage path")
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            raise HTTPException(503, "Could not remove recording from storage. Please retry.")
+    db.delete(recording)
+    db.commit()
+
+
+@router.delete("/recordings/{recording_id}")
+def delete_recording(recording_id: int, db: Session = Depends(get_db), _=Depends(verify_admin)):
+    try:
+        _delete_recording(recording_id, db)
+    except Exception:
+        db.rollback()
+        raise
+    return {"deleted_ids": [recording_id]}
+
+
+@router.post("/recordings/delete")
+def delete_recordings(payload: RecordingDeleteRequest, db: Session = Depends(get_db), _=Depends(verify_admin)):
+    deleted, failed = [], []
+    for recording_id in dict.fromkeys(payload.ids):
+        try:
+            _delete_recording(recording_id, db)
+            deleted.append(recording_id)
+        except HTTPException as exc:
+            db.rollback()
+            failed.append({"id": recording_id, "detail": exc.detail})
+        except Exception:
+            db.rollback()
+            failed.append({"id": recording_id, "detail": "Deletion failed. Please retry."})
+    return {"deleted_ids": deleted, "failed": failed}
+
+
 @router.get("/calls")
 def list_calls(db: Session = Depends(get_db), _=Depends(verify_admin)):
     rows = (
@@ -636,8 +796,8 @@ def list_chats(limit: int = Query(5000, le=20000), db: Session = Depends(get_db)
 @router.get("/listener/{listener_id}/wallet")
 def admin_listener_wallet(
     listener_id: int,
-    from_date: str = None,
-    to_date: str = None,
+    from_date: Optional[date] = None,
+    to_date: Optional[date] = None,
     db: Session = Depends(get_db),
     _=Depends(verify_admin),
 ):
@@ -647,53 +807,53 @@ def admin_listener_wallet(
     to a date range; totals at the top are always all-time."""
     from datetime import datetime, timedelta
     from app.models.models import ListenerCoinTransaction, GiftTransaction
-    from sqlalchemy import extract, func as sa_func
+    from sqlalchemy import func as sa_func
 
     listener = db.query(Listener).filter(Listener.id == listener_id).first()
     if not listener:
         raise HTTPException(status_code=404, detail="Listener not found")
 
+    if from_date and to_date and from_date > to_date:
+        raise HTTPException(status_code=400, detail="From date must be on or before To date")
+    if from_date == date.min or to_date == date.max:
+        raise HTTPException(status_code=400, detail="Selected dates are out of range")
+
     def in_date_range(time_col, filters):
         if from_date:
-            filters = filters + [time_col >= datetime.strptime(from_date, "%Y-%m-%d")]
+            filters = filters + [time_col >= datetime.combine(from_date, time.min, ACTIVITY_TIMEZONE)]
         if to_date:
-            filters = filters + [time_col < datetime.strptime(to_date, "%Y-%m-%d") + timedelta(days=1)]
+            filters = filters + [time_col < datetime.combine(to_date, time.min, ACTIVITY_TIMEZONE) + timedelta(days=1)]
         return filters
 
 
-    # created_at is stored in UTC; the day/night split is meant in IST, so
-    # shift the column by the IST offset before pulling out the hour (same
-    # fix as app/utils/wallet_stats.py, which the listener-facing wallet
-    # screen uses).
-    IST_OFFSET = timedelta(hours=5, minutes=30)
+    from app.utils.billing_schedule import get_billing_window
+    window = get_billing_window(db)
 
     def split_sum(amount_col, time_col, filters, whole_minutes: bool = False):
-        ist_hour = extract('hour', time_col + IST_OFFSET)
+        day = window.sql_is_day(time_col)
         # Wallet minutes only count a call once it has run a full 60 seconds;
         # each row is floored to its own whole-minute boundary before
         # summing (see app/utils/wallet_stats.py for the same trick).
         col = (amount_col - amount_col % 60) if whole_minutes else amount_col
         day_sum = db.query(sa_func.coalesce(sa_func.sum(col), 0)).filter(
             *filters,
-            ist_hour >= 5,
-            ist_hour < 21,
+            day,
         ).scalar()
         night_sum = db.query(sa_func.coalesce(sa_func.sum(col), 0)).filter(
             *filters,
-            (ist_hour < 5) | (ist_hour >= 21),
+            ~day,
         ).scalar()
         return int(day_sum), int(night_sum)
 
     def split_count(model, time_col, filters):
-        ist_hour = extract('hour', time_col + IST_OFFSET)
+        day = window.sql_is_day(time_col)
         day_count = db.query(sa_func.count(model.id)).filter(
             *filters,
-            ist_hour >= 5,
-            ist_hour < 21,
+            day,
         ).scalar()
         night_count = db.query(sa_func.count(model.id)).filter(
             *filters,
-            (ist_hour < 5) | (ist_hour >= 21),
+            ~day,
         ).scalar()
         return int(day_count), int(night_count)
 
@@ -737,6 +897,7 @@ def admin_listener_wallet(
     ).scalar()
 
     return {
+        "billing_schedule": window.as_dict(),
         "coins": listener.coins,
         "audio_call_coins": int(audio_coins),
         "audio_call_minutes": (int(audio_seconds_day) + int(audio_seconds_night)) // 60,

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     recaptcha_site_key: str = ""
     recaptcha_secret_key: str = ""
+    recaptcha_allowed_hostnames: str = ""
 
     renflair_api_key: str = ""
 

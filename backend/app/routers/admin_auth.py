@@ -278,20 +278,30 @@ LOGIN_LOCKED_MESSAGE = "Account locked after 6 failed login attempts. Try again 
 
 
 def _verify_recaptcha(token: str) -> bool:
-    if not settings.recaptcha_secret_key:
-        # Not configured — don't block login, but this should be set in production.
-        return True
-    if not token:
+    # Fail closed: admin login must never proceed without a configured secret or token.
+    secret = (settings.recaptcha_secret_key or "").strip()
+    if not secret or not token or not token.strip():
         return False
+
+    allowed_hostnames = {
+        host.strip().lower().rstrip(".")
+        for host in (settings.recaptcha_allowed_hostnames or "").split(",")
+        if host.strip()
+    }
+    if not allowed_hostnames:
+        return False
+
     try:
         resp = requests.post(
             "https://www.google.com/recaptcha/api/siteverify",
-            data={"secret": settings.recaptcha_secret_key, "response": token},
+            data={"secret": secret, "response": token.strip()},
             timeout=6,
         )
+        resp.raise_for_status()
         result = resp.json()
-        return bool(result.get("success"))
-    except requests.RequestException:
+        hostname = str(result.get("hostname") or "").strip().lower().rstrip(".")
+        return bool(result.get("success")) and hostname in allowed_hostnames
+    except (requests.RequestException, ValueError, TypeError):
         return False
 
 

@@ -2564,6 +2564,49 @@
         grid-template-columns: 1fr;
       }
     }
+    .listener-activity { margin: 20px 0; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }
+    .activity-filters { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 16px 0; }
+    .activity-filters label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+    .activity-filters input { min-width: 150px; }
+    .activity-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 14px 0; }
+    .activity-stat { border: 1px solid var(--line); padding: 14px; border-radius: 8px; }
+    .activity-stat span { display: block; font-size: 12px; color: var(--slate); margin-bottom: 6px; }
+    .activity-stat strong { font-size: 18px; }
+    .activity-note { color: var(--slate); font-size: 13px; line-height: 1.6; }
+    .activity-table-wrap { overflow-x: auto; margin: 10px 0 18px; }
+    .activity-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .listener-activity { padding: 24px; margin: 24px 0; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+    .listener-activity h3 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
+    .listener-activity .activity-filters { gap: 16px; margin: 22px 0; padding: 18px; background: #f8f9fc; border: 1px solid var(--line); border-radius: 12px; }
+    .listener-activity .activity-filters label { flex: 0 1 210px; gap: 8px; color: var(--slate); }
+    .listener-activity .activity-filters input { width: 100%; min-width: 0; height: 44px; background: #fff; border-radius: 9px; }
+    .listener-activity .activity-filters button { min-height: 44px; border-radius: 9px; }
+    .listener-activity .activity-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 28px; }
+    .listener-activity .activity-stat { padding: 18px; border-radius: 12px; background: #fafbfc; border-top: 3px solid #cbd2df; }
+    .listener-activity .activity-stat:first-child { background: #f3faf7; border-top-color: #279a70; }
+    .listener-activity .activity-stat:nth-child(2) { background: #fff7f7; border-top-color: #ec4554; }
+    .listener-activity .activity-stat span { line-height: 1.5; margin-bottom: 10px; }
+    .listener-activity .activity-stat strong { display: block; font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .listener-activity .activity-stat:nth-child(-n+2) strong { font-size: 28px; letter-spacing: -.6px; }
+    .listener-activity h4 { margin: 24px 0 12px; font-size: 16px; }
+    .listener-activity .activity-table-wrap { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 20px; }
+    .listener-activity table { margin: 0; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .listener-activity table th { background: #f6f7fa; padding: 13px 16px; font-size: 11px; letter-spacing: .5px; white-space: nowrap; }
+    .listener-activity table td { padding: 15px 16px; border-top: 1px solid var(--line); background: #fff; font-size: 13px; }
+    .listener-activity table tbody tr:hover td { background: #fafbfc; }
+    .activity-status { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; background: #f0f2f6; color: #596274; }
+    .activity-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .activity-status.is-online { background: #eaf7f0; color: #21835c; }
+    .listener-activity .activity-pager { justify-content: flex-end; padding-top: 4px; font-size: 12px; color: var(--slate); }
+    .listener-activity .activity-pager button { border-radius: 8px; }
+    @media (max-width: 1100px) { .listener-activity .activity-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .listener-activity { padding: 16px; } .listener-activity .activity-filters { padding: 12px; } .listener-activity .activity-filters label { flex: 1 1 100%; } .listener-activity .activity-filters button { width: 100%; } .listener-activity .activity-stat { padding: 12px; } .listener-activity .activity-pager { justify-content: center; } }
+    .activity-error { color: var(--danger); padding: 12px 0; }
+    .private-payment-box { border: 1px solid var(--line); border-radius: 10px; margin: 16px 0; padding: 16px; min-width: 0; }
+    .private-payment-box legend { font-size: 15px; font-weight: 600; padding: 0 6px; }
+    .payment-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 12px 0; }
+    .payment-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+    .payment-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
   </style>
 </head>
 
@@ -3011,12 +3054,17 @@
   <div id="page-listeners" style="display:none;">
     <div class="card">
       <h2>Register Listener</h2>
-      <input id="name" placeholder="Name">
+      <input id="name" placeholder="Display name" aria-label="Display name">
       <input id="phone" placeholder="Phone">
       <div class="pw-field">
         <input id="password" placeholder="Password" type="password">
         <button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePasswordVisibility(this)"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
+      <fieldset class="private-payment-box">
+        <legend>Private identity &amp; payment details</legend>
+        <p class="activity-note">Optional. Visible only to authorized admins and included in the Excel payment report.</p>
+        <div id="newListenerPaymentFields" class="payment-fields"></div>
+      </fieldset>
       <button class="btn btn-primary" onclick="registerListener()">Register Listener</button>
       <div class="msg-box" id="listenersMsgBox"></div>
     </div>
@@ -3053,9 +3101,47 @@
       <div id="withdrawalLogList"></div>
       <div id="withdrawalLogPagination" style="display:flex;align-items:center;gap:10px;margin-top:12px;"></div>
     </div>
+    <div class="card">
+      <h2>Complete listener payment &amp; activity report</h2>
+      <p class="activity-note">Download all listeners, day/night calls, messages, gifts, period earnings and private bank/UPI details for the selected dates (IST). Total payable is the current wallet balance, in coins.</p>
+      <div class="activity-filters">
+        <label for="listenerReportFrom">Starting date<input type="date" id="listenerReportFrom" required></label>
+        <label for="listenerReportTo">Ending date<input type="date" id="listenerReportTo" required></label>
+        <button type="button" class="btn btn-leaf" id="listenerReportDownload" onclick="downloadCompleteListenerReport()">Download complete Excel</button>
+      </div>
+      <p class="activity-note">Includes supporting activity sheets. Activity without recorded earnings is flagged for review. Downloading does not change balances or pay listeners.</p>
+      <p id="listenerReportMsg" role="status" class="activity-note"></p>
+    </div>
+    <div class="card">
+      <h2>Withdrawal request export</h2>
+      <p class="activity-note">Includes real names, bank details and UPI IDs. Filters use withdrawal request dates in IST. Leave dates blank for all dates. Values are in coins.</p>
+      <div class="activity-filters">
+        <label for="paymentReportFrom">From date<input type="date" id="paymentReportFrom"></label>
+        <label for="paymentReportTo">To date<input type="date" id="paymentReportTo"></label>
+        <label for="paymentReportStatus">Withdrawal status
+          <select id="paymentReportStatus"><option value="approved">Approved</option><option value="pending">Pending</option><option value="rejected">Rejected</option><option value="all">All statuses</option></select>
+        </label>
+        <button type="button" class="btn btn-leaf" id="paymentReportDownload" onclick="downloadPaymentReport()">Download Excel</button>
+      </div>
+      <p id="paymentReportMsg" role="status" class="activity-note"></p>
+    </div>
   </div>
 
   <div id="page-coinsettings" style="display:none;">
+    <div class="card">
+      <h2>Day / night billing times</h2>
+      <p class="activity-note">All times are in IST (24-hour format). Day and night must cover the full day without gaps or overlaps. Changing one boundary updates the matching boundary automatically.</p>
+      <div class="payment-fields">
+        <label for="billingDayStart">Day billing start time<input type="time" id="billingDayStart" step="60" required disabled onchange="syncBillingBoundary('day_start')"></label>
+        <label for="billingDayEnd">Day billing end time<input type="time" id="billingDayEnd" step="60" required disabled onchange="syncBillingBoundary('day_end')"></label>
+        <label for="billingNightStart">Night billing start time<input type="time" id="billingNightStart" step="60" required disabled onchange="syncBillingBoundary('night_start')"></label>
+        <label for="billingNightEnd">Night billing end time<input type="time" id="billingNightEnd" step="60" required disabled onchange="syncBillingBoundary('night_end')"></label>
+      </div>
+      <p class="activity-note">Saved times apply immediately to day/night wallet and report calculations, including historical activity. Previously recorded charges and wallet balances are preserved.</p>
+      <button type="button" class="btn btn-leaf" id="billingScheduleSave" disabled onclick="saveBillingSchedule()">Save billing times</button>
+      <button type="button" class="btn btn-ghost" onclick="loadBillingSchedule()">Refresh times</button>
+      <p id="billingScheduleMsg" class="activity-note" role="status">Loading billing times…</p>
+    </div>
     <div class="card">
       <h2>Coin Settings</h2>
       <label style="font-size:13px;color:var(--slate);font-weight:600">Audio call coin deduction / minute</label>
@@ -3475,6 +3561,8 @@
     }
 
     function showLoginScreen() {
+      document.querySelectorAll('.private-payment-box input').forEach(input => { input.value = ''; });
+      document.querySelectorAll('[id^="listenerPaymentBox-"]').forEach(box => box.remove());
       if (typeof resetLoginStep === 'function') resetLoginStep();
       document.getElementById('loginScreen').style.display = '';
       document.getElementById('forgotScreen').style.display = 'none';
@@ -3722,6 +3810,7 @@
       switchPage(validPages.includes(lastPage) ? lastPage : 'dashboard', true);
       loadPeople();
       loadCoinSettings();
+      loadBillingSchedule();
       loadUpgradeBanner();
       loadBillingPlans();
       loadBillingAuditLog();
@@ -5163,11 +5252,148 @@
     let logPage = 1;
     let logsCache = [];
 
+    const paymentFieldDefinitions = [
+      ['real_name', 'Real name', 150], ['bank_account_holder', 'Account holder name', 150],
+      ['bank_name', 'Bank name', 150], ['bank_branch', 'Bank branch', 150],
+      ['bank_account_number', 'Bank account number', 34], ['bank_ifsc', 'IFSC code', 11], ['upi_id', 'UPI ID', 254]
+    ];
+    let paymentDetailsRequest = 0;
+
+    function paymentDetailsFields(prefix, disabled = false) {
+      return paymentFieldDefinitions.map(([key, label, length]) => `
+        <label for="${prefix}-${key}">${label}
+          <input type="text" id="${prefix}-${key}" maxlength="${length}" autocomplete="off" ${disabled ? 'disabled' : ''} ${key === 'bank_account_number' ? 'inputmode="numeric"' : ''}>
+        </label>`).join('');
+    }
+
+    function collectPaymentDetails(prefix) {
+      const details = {};
+      for (const [key] of paymentFieldDefinitions) {
+        let value = document.getElementById(`${prefix}-${key}`).value.trim();
+        if (key === 'bank_ifsc') value = value.toUpperCase();
+        details[key] = value || null;
+      }
+      return details;
+    }
+
+    function fillPaymentDetails(prefix, details) {
+      for (const [key] of paymentFieldDefinitions) {
+        document.getElementById(`${prefix}-${key}`).value = details[key] || '';
+      }
+    }
+
+    function paymentError(data, fallback) {
+      // Validation errors may contain submitted financial values; display only their messages.
+      if (typeof data.detail === 'string') return data.detail;
+      if (Array.isArray(data.detail)) return data.detail.map(item => item.msg || fallback).join('; ');
+      return fallback;
+    }
+
+    async function loadListenerPaymentDetails(id) {
+      const box = document.getElementById(`listenerPaymentBox-${id}`);
+      if (!box) return;
+      const request = ++paymentDetailsRequest;
+      const token = getAdminToken();
+      try {
+        const res = await fetch(`${API_URL}/admin/listeners/${id}/payment-details`, {headers: authHeaders(), cache: 'no-store'});
+        const data = await res.json();
+        if (!res.ok) throw new Error(paymentError(data, 'Unable to load payment details'));
+        if (request !== paymentDetailsRequest || getAdminToken() !== token || document.getElementById(`listenerPaymentBox-${id}`) !== box) return;
+        fillPaymentDetails('listener-' + id, data);
+        for (const [key] of paymentFieldDefinitions) document.getElementById(`listener-${id}-${key}`).disabled = false;
+        document.getElementById(`savePaymentDetails-${id}`).disabled = false;
+        document.getElementById(`paymentDetailsMsg-${id}`).textContent = '';
+      } catch (error) {
+        if (document.getElementById(`listenerPaymentBox-${id}`) === box) {
+          document.getElementById(`paymentDetailsMsg-${id}`).textContent = error.message;
+        }
+      }
+    }
+
+    async function saveListenerPaymentDetails(id) {
+      const box = document.getElementById(`listenerPaymentBox-${id}`);
+      if (!box || !selectedPerson || selectedPerson.type !== 'listener' || selectedPerson.id !== id) return;
+      const button = document.getElementById(`savePaymentDetails-${id}`);
+      const message = document.getElementById(`paymentDetailsMsg-${id}`);
+      button.disabled = true;
+      message.textContent = 'Saving payment details…';
+      try {
+        const res = await fetch(`${API_URL}/admin/listeners/${id}/payment-details`, {
+          method: 'PATCH', headers: authHeaders(true), body: JSON.stringify(collectPaymentDetails('listener-' + id))
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(paymentError(data, 'Unable to save payment details'));
+        if (document.getElementById(`listenerPaymentBox-${id}`) !== box) return;
+        fillPaymentDetails('listener-' + id, data);
+        message.textContent = 'Payment details saved.';
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function downloadCompleteListenerReport() {
+      const button = document.getElementById('listenerReportDownload');
+      const message = document.getElementById('listenerReportMsg');
+      const fromEl = document.getElementById('listenerReportFrom');
+      const toEl = document.getElementById('listenerReportTo');
+      if (!fromEl.value || !toEl.value || !fromEl.checkValidity() || !toEl.checkValidity() || fromEl.value > toEl.value) {
+        message.textContent = 'Choose valid starting and ending dates.'; return;
+      }
+      const params = new URLSearchParams({from_date: fromEl.value, to_date: toEl.value});
+      const token = getAdminToken();
+      button.disabled = true; message.textContent = 'Preparing complete listener report…';
+      try {
+        const res = await fetch(`${API_URL}/admin/reports/listener-payments.xlsx?${params}`, {headers: authHeaders(), cache: 'no-store'});
+        if (!res.ok) throw new Error(paymentError(await res.json(), 'Unable to download listener report'));
+        const blob = await res.blob();
+        if (getAdminToken() !== token) return;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a'); link.href = url;
+        link.download = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'listener-payments.xlsx';
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        message.textContent = 'Complete Excel report downloaded. Check review notes for missing earnings or payment details.';
+      } catch (error) { message.textContent = error.message; }
+      finally { button.disabled = false; }
+    }
+
+    async function downloadPaymentReport() {
+      const button = document.getElementById('paymentReportDownload');
+      const message = document.getElementById('paymentReportMsg');
+      const from = document.getElementById('paymentReportFrom').value;
+      const to = document.getElementById('paymentReportTo').value;
+      if (from && to && from > to) { message.textContent = 'From date must be on or before To date.'; return; }
+      const params = new URLSearchParams({status: document.getElementById('paymentReportStatus').value});
+      if (from) params.set('from_date', from);
+      if (to) params.set('to_date', to);
+      button.disabled = true;
+      message.textContent = 'Preparing Excel report…';
+      try {
+        const res = await fetch(`${API_URL}/admin/withdrawals/payment-report.xlsx?${params}`, {headers: authHeaders(), cache: 'no-store'});
+        if (!res.ok) throw new Error(paymentError(await res.json(), 'Unable to download report'));
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'listener-payment-report.xlsx';
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        message.textContent = 'Excel report downloaded.';
+      } catch (error) { message.textContent = error.message; }
+      finally { button.disabled = false; }
+    }
+
+    document.getElementById('newListenerPaymentFields').innerHTML = paymentDetailsFields('newListener');
+    document.getElementById('listenerReportFrom').value = todayIST();
+    document.getElementById('listenerReportTo').value = todayIST();
+
     async function registerListener() {
       const name = document.getElementById('name').value.trim();
       const phone = document.getElementById('phone').value.trim();
       const password = document.getElementById('password').value;
-      if (!name || !phone || !password) { setMsg('Please fill in all fields.', false); return; }
+      if (!name || !phone || !password) { setMsg('Display name, phone and password are required.', false); return; }
 
       // Caught again server-side; this is just so the admin does not wait for
       // a round trip to be told the name or number is taken.
@@ -5180,16 +5406,81 @@
       try {
         const res = await fetch(API_URL + '/admin/listeners', {
           method: 'POST', headers: authHeaders(true),
-          body: JSON.stringify({ name, phone, password })
+          body: JSON.stringify({ name, phone, password, payment_details: collectPaymentDetails('newListener') })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Failed');
+        if (!res.ok) throw new Error(paymentError(data, 'Unable to create listener'));
         setMsg('✓ Listener created: ' + data.name, true);
         document.getElementById('name').value = '';
         document.getElementById('phone').value = '';
         document.getElementById('password').value = '';
+        fillPaymentDetails('newListener', {});
         loadPeople();
       } catch (e) { setMsg('✗ ' + e.message, false); }
+    }
+
+    const billingScheduleFields = { day_start: 'billingDayStart', day_end: 'billingDayEnd', night_start: 'billingNightStart', night_end: 'billingNightEnd' };
+    let billingScheduleRequest = 0;
+
+    function syncBillingBoundary(key) {
+      const partner = {day_start: 'night_end', day_end: 'night_start', night_start: 'day_end', night_end: 'day_start'}[key];
+      document.getElementById(billingScheduleFields[partner]).value = document.getElementById(billingScheduleFields[key]).value;
+      document.getElementById('billingScheduleMsg').textContent = 'Unsaved changes. Save billing times to apply.';
+    }
+
+    function fillBillingSchedule(data) {
+      for (const [key, id] of Object.entries(billingScheduleFields)) document.getElementById(id).value = data[key];
+    }
+
+    function disableBillingSchedule(disabled) {
+      for (const id of Object.values(billingScheduleFields)) document.getElementById(id).disabled = disabled;
+      document.getElementById('billingScheduleSave').disabled = disabled;
+    }
+
+    async function loadBillingSchedule() {
+      const request = ++billingScheduleRequest;
+      const token = getAdminToken();
+      const message = document.getElementById('billingScheduleMsg');
+      disableBillingSchedule(true); message.textContent = 'Loading billing times…';
+      try {
+        const res = await fetch(`${API_URL}/admin/coins/billing-schedule`, {headers: authHeaders(), cache: 'no-store'});
+        const data = await res.json();
+        if (!res.ok) throw new Error(paymentError(data, 'Unable to load billing times'));
+        if (request !== billingScheduleRequest || getAdminToken() !== token) return;
+        fillBillingSchedule(data); disableBillingSchedule(false); message.textContent = 'Saved billing times (IST).';
+      } catch (error) {
+        if (request === billingScheduleRequest) message.textContent = error.message;
+      }
+    }
+
+    async function saveBillingSchedule() {
+      const message = document.getElementById('billingScheduleMsg');
+      const data = {};
+      for (const [key, id] of Object.entries(billingScheduleFields)) {
+        const input = document.getElementById(id);
+        if (!input.checkValidity() || !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(input.value)) {
+          message.textContent = 'Enter all four times in HH:MM format.'; return;
+        }
+        data[key] = input.value;
+      }
+      if (data.day_start === data.day_end || data.night_start !== data.day_end || data.night_end !== data.day_start) {
+        message.textContent = 'Day and night must cover 24 hours without gaps or overlaps. Day start and end must be different.'; return;
+      }
+      const request = ++billingScheduleRequest;
+      const token = getAdminToken();
+      disableBillingSchedule(true); message.textContent = 'Saving billing times…';
+      try {
+        const res = await fetch(`${API_URL}/admin/coins/billing-schedule`, {method: 'PUT', headers: authHeaders(true), body: JSON.stringify(data)});
+        const saved = await res.json();
+        if (!res.ok) throw new Error(paymentError(saved, 'Unable to save billing times'));
+        if (request !== billingScheduleRequest || getAdminToken() !== token) return;
+        fillBillingSchedule(saved); message.textContent = 'Billing times saved. New wallet breakdowns and reports now use these times.';
+        if (selectedPerson && selectedPerson.type === 'listener' && logSection === 'wallet') loadListenerWallet();
+      } catch (error) {
+        if (request === billingScheduleRequest) message.textContent = error.message;
+      } finally {
+        if (request === billingScheduleRequest && getAdminToken() === token) disableBillingSchedule(false);
+      }
     }
 
     async function loadCoinSettings() {
@@ -7348,6 +7639,11 @@
       return parts.join(' · ');
     }
 
+    let listenerActivityFromDate = '';
+    let listenerActivityToDate = '';
+    let listenerActivityPage = 1;
+    let listenerActivityRequest = 0;
+
     function selectPerson(type, person) {
       const otherType = type === 'user' ? 'listener' : 'user';
       selectedPerson = { type, id: person.id, name: person.name, phone: person.phone, username: person.username, contact: personContact(person, type), raw: person };
@@ -7356,6 +7652,9 @@
       otherPersonFilter = null;
       walletFromDate = '';
       walletToDate = '';
+      listenerActivityFromDate = todayIST();
+      listenerActivityToDate = todayIST();
+      listenerActivityPage = 1;
       renderPersonList(type);
       // The other role's list may still be showing a stale "selected"
       // highlight from an earlier pick, now that selectedPerson has moved on.
@@ -7409,6 +7708,7 @@
           <div class="person-actions">
             <button class="btn ${p.raw.is_active ? 'btn-danger' : 'btn-leaf'}" onclick="toggleActive('listener', ${p.id}, ${p.raw.is_active})">${p.raw.is_active ? 'Deactivate' : 'Activate'}</button>
             <button class="btn ${p.raw.status_on ? 'btn-danger' : 'btn-leaf'}" onclick="toggleListenerStatus(${p.id}, ${!!p.raw.status_on})">${p.raw.status_on ? 'Set Offline' : 'Set Online'}</button>
+            <button type="button" id="listenerAudioCallBtn-${p.id}" class="btn ${p.raw.disabled_audio_call ? 'btn-leaf' : 'btn-danger'}" onclick="toggleListenerAudioCall(${p.id}, ${!!p.raw.disabled_audio_call})">${p.raw.disabled_audio_call ? 'Enable Audio Call' : 'Disable Audio Call'}</button>
             <button class="btn ${p.raw.video_call_disabled_by_admin ? 'btn-leaf' : 'btn-danger'}" onclick="toggleListenerVideoCall(${p.id}, ${p.raw.video_call_disabled_by_admin})">${p.raw.video_call_disabled_by_admin ? 'Enable Video Call' : 'Disable Video Call'}</button>
             <button class="btn btn-danger" onclick="openListenerPasswordModal(${p.id}, ${jsArg(p.name)})">Reset Password</button>
             <button class="btn btn-danger" onclick="deletePerson('listener', ${p.id}, ${jsArg(p.name)})">Delete Listener</button>
@@ -7427,6 +7727,9 @@
               ` : `
               <label>Display name</label>
               <input type="text" id="nameInput-${p.id}" style="width:100%" maxlength="30" value="${escapeHtml(p.raw.name || '')}">
+              <label for="adminRatingInput-${p.id}">Admin rating</label>
+              <input type="number" id="adminRatingInput-${p.id}" min="1" max="5" step="0.1" style="width:100%" value="${p.raw.admin_rating ?? ''}" aria-describedby="adminRatingHelp-${p.id}">
+              <small id="adminRatingHelp-${p.id}">Set 1–5 to control the displayed rating. Leave blank to use the user average. Users can still submit ratings.</small>
               <label>About</label>
               <textarea id="aboutInput-${p.id}" rows="2" style="width:100%">${(p.raw.about || '').replace(/</g, '&lt;')}</textarea>
               <label>Good to talk about (comma separated)</label>
@@ -7449,6 +7752,28 @@
             </div>
           </div>
         </div>
+        ${p.type === 'listener' ? `
+        <fieldset class="private-payment-box" id="listenerPaymentBox-${p.id}">
+          <legend>Private identity &amp; payment details</legend>
+          <p class="activity-note">Admin only. These details are included in the Excel payment report and never shown in the User App or Listener App.</p>
+          <div class="payment-fields">${paymentDetailsFields('listener-' + p.id, true)}</div>
+          <button type="button" class="btn btn-leaf" id="savePaymentDetails-${p.id}" disabled onclick="saveListenerPaymentDetails(${p.id})">Save payment details</button>
+          <p id="paymentDetailsMsg-${p.id}" role="status" class="activity-note">Loading payment details…</p>
+        </fieldset>` : ''}
+        ${p.type === 'listener' ? `
+        <section class="listener-activity" aria-labelledby="listenerActivityTitle">
+          <h3 id="listenerActivityTitle">Online / offline activity</h3>
+          <div class="activity-filters">
+            <label for="listenerActivityFrom">From date
+              <input type="date" id="listenerActivityFrom" value="${listenerActivityFromDate || todayIST()}" max="${todayIST()}">
+            </label>
+            <label for="listenerActivityTo">To date
+              <input type="date" id="listenerActivityTo" value="${listenerActivityToDate || todayIST()}" max="${todayIST()}">
+            </label>
+            <button type="button" class="btn btn-leaf" onclick="applyListenerActivityDates()">View activity</button>
+          </div>
+          <div id="listenerActivityResults" aria-live="polite"></div>
+        </section>` : ''}
         <div class="pair-arrow-row" id="pairArrowRow" style="display:none">
           <span class="pair-name pair-left"></span>
           <span class="pair-arrow">&#10230;</span>
@@ -7479,9 +7804,85 @@ ${logSection === 'chats' ? '' : `
       `}
       `;
       if (logSection !== 'chats' && logSection !== 'wallet') document.getElementById('pageSizeSelect').value = logPageSize;
+      if (p.type === 'listener') { loadListenerActivity(); loadListenerPaymentDetails(p.id); }
+    }
+
+    function activityDateTime(iso) {
+      if (!iso) return 'No change in range';
+      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso));
+    }
+
+    function activityHours(seconds) {
+      return (Number(seconds || 0) / 3600).toFixed(2) + ' h';
+    }
+
+    function applyListenerActivityDates() {
+      const from = document.getElementById('listenerActivityFrom');
+      const to = document.getElementById('listenerActivityTo');
+      const wrap = document.getElementById('listenerActivityResults');
+      if (!from.value || !to.value || !from.checkValidity() || !to.checkValidity() || from.value > to.value) {
+        wrap.innerHTML = '<div class="activity-error" role="alert">Select a valid From and To date, with From on or before To.</div>';
+        return;
+      }
+      listenerActivityFromDate = from.value;
+      listenerActivityToDate = to.value;
+      listenerActivityPage = 1;
+      loadListenerActivity();
+    }
+
+    function changeListenerActivityPage(delta) {
+      listenerActivityPage = Math.max(1, listenerActivityPage + delta);
+      loadListenerActivity();
+    }
+
+    async function loadListenerActivity() {
+      if (!selectedPerson || selectedPerson.type !== 'listener') return;
+      const id = selectedPerson.id;
+      const wrap = document.getElementById('listenerActivityResults');
+      if (!wrap) return;
+      const request = ++listenerActivityRequest;
+      wrap.innerHTML = '<p class="activity-note">Loading activity…</p>';
+      const params = new URLSearchParams({
+        from_date: listenerActivityFromDate || todayIST(), to_date: listenerActivityToDate || todayIST(),
+        page: String(listenerActivityPage), page_size: '25'
+      });
+      try {
+        const res = await fetch(`${API_URL}/admin/listeners/${id}/activity?${params}`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Unable to load activity');
+        if (request !== listenerActivityRequest || !selectedPerson || selectedPerson.id !== id || document.getElementById('listenerActivityResults') !== wrap) return;
+        const reasons = { tracking_started: 'Status observed when tracking began', registered: 'Listener registered', login: 'Logged in', logout: 'Logged out', listener_status: 'Listener changed availability', admin_status: 'Admin changed availability', admin_deactivated: 'Admin deactivated listener', admin_activated: 'Admin activated listener', password_reset_by_admin: 'Admin reset password' };
+        wrap.innerHTML = `
+          <div class="activity-summary">
+            <div class="activity-stat"><span>Total online hours</span><strong>${activityHours(data.totals.online_seconds)}</strong></div>
+            <div class="activity-stat"><span>Total offline hours</span><strong>${activityHours(data.totals.offline_seconds)}</strong></div>
+            <div class="activity-stat"><span>Last came online in range</span><strong>${activityDateTime(data.last_online_at)}</strong></div>
+            <div class="activity-stat"><span>Last went offline in range</span><strong>${activityDateTime(data.last_offline_at)}</strong></div>
+          </div>
+          <h4>Daily activity</h4>
+          <div class="activity-table-wrap"><table>
+            <thead><tr><th>Date (IST)</th><th>Online hours</th><th>Offline hours</th><th>Not tracked</th></tr></thead>
+            <tbody>${data.days.map(day => `<tr><td>${day.date}</td><td>${activityHours(day.online_seconds)}</td><td>${activityHours(day.offline_seconds)}</td><td>${activityHours(day.untracked_seconds)}</td></tr>`).join('')}</tbody>
+          </table></div>
+          <h4>Online / offline history</h4>
+          ${data.events.length ? `<div class="activity-table-wrap"><table>
+            <thead><tr><th>Date and time (IST)</th><th>Status</th><th>Activity</th></tr></thead>
+            <tbody>${data.events.map(event => `<tr><td>${activityDateTime(event.occurred_at)}</td><td><span class="activity-status ${event.is_online ? 'is-online' : ''}">${event.is_online ? 'Online' : 'Offline'}</span></td><td>${escapeHtml(reasons[event.reason] || event.reason)}</td></tr>`).join('')}</tbody>
+          </table></div>` : '<p class="activity-note">No status changes in this range. Daily totals include any status carried over from an earlier day.</p>'}
+          <div class="activity-pager">
+            <button type="button" class="btn btn-ghost" onclick="changeListenerActivityPage(-1)" ${data.page <= 1 ? 'disabled' : ''}>Previous</button>
+            <span>Page ${data.page} of ${data.total_pages} · ${data.total_events} events</span>
+            <button type="button" class="btn btn-ghost" onclick="changeListenerActivityPage(1)" ${data.page >= data.total_pages ? 'disabled' : ''}>Next</button>
+          </div>`;
+      } catch (e) {
+        if (request === listenerActivityRequest && document.getElementById('listenerActivityResults') === wrap) {
+          wrap.innerHTML = `<div class="activity-error" role="alert">${escapeHtml(e.message)}</div>`;
+        }
+      }
     }
 
     function switchLogSection(section) {
+      recordingSelection.clear();
       logSection = section;
       logPage = 1;
       renderPersonContent();
@@ -7509,6 +7910,7 @@ ${logSection === 'chats' ? '' : `
         const res = await fetch(API_URL + endpoint, { headers: authHeaders() });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Failed');
+        recordingSelection.clear();
         const idField = selectedPerson.type === 'user' ? 'caller_name' : 'listener_name';
         logsCacheAll = data.filter(row => row[idField] === selectedPerson.name);
         applyOtherPersonFilter();
@@ -7598,8 +8000,8 @@ ${logSection === 'chats' ? '' : `
           </div>
         </div>
         <div class="wallet-breakdown-row">
-          ${walletTimeSection('DAY TIME', hasRange ? (data.day || {}) : emptyWalletPeriod)}
-          ${walletTimeSection('NIGHT TIME', hasRange ? (data.night || {}) : emptyWalletPeriod)}
+          ${walletTimeSection(data.billing_schedule ? `DAY TIME · ${escapeHtml(data.billing_schedule.day_start)}–${escapeHtml(data.billing_schedule.day_end)} IST` : 'DAY TIME', hasRange ? (data.day || {}) : emptyWalletPeriod)}
+          ${walletTimeSection(data.billing_schedule ? `NIGHT TIME · ${escapeHtml(data.billing_schedule.night_start)}–${escapeHtml(data.billing_schedule.night_end)} IST` : 'NIGHT TIME', hasRange ? (data.night || {}) : emptyWalletPeriod)}
         </div>
       `;
     }
@@ -7703,6 +8105,48 @@ ${logSection === 'chats' ? '' : `
 
 
 
+    let recordingSelection = new Set();
+    let recordingDeleteBusy = false;
+
+    function selectRecording(id, checked) {
+      if (checked) recordingSelection.add(id); else recordingSelection.delete(id);
+      renderLogTable();
+    }
+
+    function selectRecordingPage(ids, checked) {
+      ids.forEach(id => checked ? recordingSelection.add(id) : recordingSelection.delete(id));
+      renderLogTable();
+    }
+
+    async function deleteSelectedRecordings(ids) {
+      if (recordingDeleteBusy || !ids.length) return;
+      const person = selectedPerson;
+      const ok = await confirmDialog({title: 'Delete recordings',
+        body: `Permanently delete ${ids.length} recording(s), including the files in storage? This cannot be undone.`,
+        okLabel: 'Delete recordings', okClass: 'btn-danger', icon: 'trash', iconClass: 'danger'});
+      if (!ok || person !== selectedPerson || logSection !== 'recordings') return;
+      recordingDeleteBusy = true;
+      renderLogTable();
+      try {
+        const response = await fetch(API_URL + '/admin/recordings/delete', {
+          method: 'POST', headers: {...authHeaders(), 'Content-Type': 'application/json'}, body: JSON.stringify({ids})});
+        const result = await response.json();
+        if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Deletion failed');
+        const deleted = new Set(result.deleted_ids);
+        deleted.forEach(id => recordingSelection.delete(id));
+        if (person === selectedPerson && logSection === 'recordings') {
+          logsCacheAll = logsCacheAll.filter(row => !deleted.has(row.id));
+          logsCache = logsCache.filter(row => !deleted.has(row.id));
+        }
+        const failures = result.failed || [];
+        setMsg(`${deleted.size} recording(s) deleted.` + (failures.length ? ' ' + failures.map(f => `#${f.id}: ${f.detail}`).join('; ') : ''), !failures.length);
+      } catch (e) { setMsg(e.message, false); }
+      finally {
+        recordingDeleteBusy = false;
+        if (person === selectedPerson && logSection === 'recordings') renderLogTable();
+      }
+    }
+
     function renderLogTable() {
       const wrap = document.getElementById('logTableWrap');
       const pagWrap = document.getElementById('paginationWrap');
@@ -7791,8 +8235,9 @@ ${logSection === 'chats' ? '' : `
         `;
       } else {
         wrap.innerHTML = `
+          <button class="btn btn-danger" ${recordingDeleteBusy || !recordingSelection.size ? 'disabled' : ''} onclick="deleteSelectedRecordings([...recordingSelection])">Delete selected (${recordingSelection.size})</button>
           <table>
-            <thead><tr><th>ID</th><th>Caller</th><th>Listener</th><th>Status</th><th>Started</th><th>Ended</th><th>Play</th></tr></thead>
+            <thead><tr><th><input type="checkbox" aria-label="Select recordings on this page" ${recordingDeleteBusy ? 'disabled' : ''} onchange="selectRecordingPage([${pageItems.filter(r => !['pending','recording'].includes(r.status)).map(r => r.id).join(',')}], this.checked)"></th><th>ID</th><th>Caller</th><th>Listener</th><th>Status</th><th>Started</th><th>Ended</th><th>Play</th><th>Actions</th></tr></thead>
             <tbody>
               ${pageItems.map(r => {
           // r.file_path is now a full, signed, time-limited path (e.g.
@@ -7802,6 +8247,7 @@ ${logSection === 'chats' ? '' : `
           const audio = r.file_path ? `<audio controls src="${API_URL}${r.file_path}"></audio>` : '';
           return `
                 <tr>
+                  <td><input type="checkbox" aria-label="Select recording ${r.id}" ${recordingSelection.has(r.id) ? 'checked' : ''} ${recordingDeleteBusy || ['pending','recording'].includes(r.status) ? 'disabled' : ''} onchange="selectRecording(${r.id}, this.checked)"></td>
                   <td>${r.id}</td>
                   <td>${r.caller_name || ''}</td>
                   <td>${r.listener_name || ''}</td>
@@ -7809,6 +8255,7 @@ ${logSection === 'chats' ? '' : `
                   <td style="white-space:nowrap;">${formatDateTime(r.started_at)}</td>
                   <td style="white-space:nowrap;">${formatDateTime(r.ended_at)}</td>
                   <td>${audio}</td>
+                  <td><button class="btn btn-danger" ${recordingDeleteBusy || ['pending','recording'].includes(r.status) ? 'disabled' : ''} onclick="deleteSelectedRecordings([${r.id}])">Delete</button></td>
                 </tr>`;
         }).join('')}
             </tbody>
@@ -7873,6 +8320,37 @@ ${logSection === 'chats' ? '' : `
         loadPeople();
         renderPersonContent();
       } catch (e) { setMsg('✗ ' + e.message, false); }
+    }
+
+    async function toggleListenerAudioCall(id, currentlyDisabled) {
+      const newDisabled = !currentlyDisabled;
+      const ok = await confirmDialog(
+        newDisabled
+          ? { title: 'Disable Audio Call', body: "Disable audio calling for this listener? No user will be able to audio call them, even if the listener enables audio calls. Video calling is controlled separately.", okLabel: 'Disable', okClass: 'btn-danger', icon: 'block', iconClass: 'danger' }
+          : { title: 'Enable Audio Call', body: "Allow audio calling for this listener again? Their own audio setting will decide availability, just like video calls. Video calling is controlled separately.", okLabel: 'Enable', okClass: 'btn-leaf', icon: 'check', iconClass: 'info' }
+      );
+      if (!ok) return;
+      const button = document.getElementById(`listenerAudioCallBtn-${id}`);
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(API_URL + `/admin/listeners/${id}/video-call`, {
+          method: 'PATCH', headers: authHeaders(true),
+          body: JSON.stringify({ disabled_audio_call: newDisabled })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(paymentError(data, 'Unable to update audio calling'));
+        const disabled = !!data.disabled_audio_call;
+        const cached = (listenersCache || []).find(listener => listener.id === id);
+        if (cached) cached.disabled_audio_call = disabled;
+        setMsg(disabled ? '✓ Audio calls disabled by admin' : '✓ Admin audio restriction removed; listener settings apply', true);
+        if (selectedPerson && selectedPerson.type === 'listener' && selectedPerson.id === id) {
+          selectedPerson.raw.disabled_audio_call = disabled;
+          renderPersonContent();
+          loadPersonLogs();
+        }
+        loadPeople();
+      } catch (e) { setMsg('✗ ' + e.message, false); }
+      finally { if (button) button.disabled = false; }
     }
 
     async function toggleListenerVideoCall(id, currentlyDisabled) {
@@ -7954,7 +8432,12 @@ ${logSection === 'chats' ? '' : `
           }
           const occupation = document.getElementById(`occupationInput-${id}`).value.trim();
 
-          body = { name, about: document.getElementById(`aboutInput-${id}`).value, tags, languages, age, occupation };
+          const ratingRaw = document.getElementById(`adminRatingInput-${id}`).value.trim();
+          const admin_rating = ratingRaw === '' ? null : Number(ratingRaw);
+          if (admin_rating !== null && (!Number.isFinite(admin_rating) || admin_rating < 1 || admin_rating > 5)) {
+            throw new Error('Admin rating must be between 1 and 5');
+          }
+          body = { name, about: document.getElementById(`aboutInput-${id}`).value, tags, languages, age, occupation, admin_rating };
 
         }
         const res = await fetch(API_URL + endpoint, { method: 'PATCH', headers: authHeaders(true), body: JSON.stringify(body) });
